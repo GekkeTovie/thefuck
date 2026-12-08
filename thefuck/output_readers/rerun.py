@@ -51,17 +51,26 @@ def get_output(script, expanded):
     :rtype: str | None
 
     """
+    # Imported here so tests can replace `thefuck.shells.shell`.
+    from ..shells import shell
+
     env = dict(os.environ)
     env.update(settings.env)
 
     if six.PY2:
         expanded = expanded.encode('utf-8')
+        split_expand = shlex.split(expanded)
+    else:
+        # The shell knows whether backslashes are escapes (POSIX) or plain
+        # path separators (Windows), so it does the splitting.
+        split_expand = shell.split_command(expanded)
 
-    split_expand = shlex.split(expanded)
     is_slow = split_expand[0] in settings.slow_commands if split_expand else False
+    args, use_shell = shell.get_command_runner(expanded)
+
     with logs.debug_time(u'Call: {}; with env: {}; is slow: {}'.format(
             script, env, is_slow)):
-        result = Popen(expanded, shell=True, stdin=PIPE,
+        result = Popen(args, shell=use_shell, stdin=PIPE,
                        stdout=PIPE, stderr=STDOUT, env=env)
         if _wait_output(result, is_slow):
             output = result.stdout.read().decode('utf-8', errors='replace')

@@ -1,0 +1,175 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only build and keep the files as workflow artifacts'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            bundle: thefuck-windows-x86_64
+          - name: linux
+            os: ubuntu-latest
+            bundle: thefuck-linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install psutil colorama six decorator pyte pyinstaller wheel fastentrypoints
+
+      # The rules directory is shipped as data (see packaging/thefuck.spec), so
+      # this also catches a spec without it: no rules means no correction.
+      - name: Build the standalone binary
+        shell: bash
+        run: python -m PyInstaller --clean --noconfirm --distpath dist --workpath build/pyinstaller packaging/thefuck.spec
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:THEFUCK_REQUIRE_CONFIRMATION = 'false'
+          $out = (& dist\thefuck.exe 'git stauts' 2>&1 | Out-String)
+          Write-Host $out
+          if ($out -notmatch 'git status') {
+              throw "the binary does not know the rules: $out"
+          }
+          & dist\thefuck.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'thefuck --version failed' }
+
+      - name: Smoke test without Python on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          $env:PYTHONHOME = ''
+          $env:PYTHONPATH = ''
+          & dist\thefuck.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'the binary needs Python' }
+
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          export THEFUCK_REQUIRE_CONFIRMATION=false
+          out=$(./dist/thefuck 'git stauts' 2>&1 || true)
+          echo "$out"
+          case "$out" in
+            *"git status"*) ;;
+            *) echo "the binary does not know the rules"; exit 1 ;;
+          esac
+          env -i ./dist/thefuck --version
+
+      - name: Build the wheel (Linux)
+        if: runner.os == 'Linux'
+        run: python setup.py bdist_wheel --dist-dir dist
+
+      - name: Assemble the Windows bundle
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $bundle = '${{ matrix.bundle }}'
+          New-Item -ItemType Directory -Force "out/$bundle" | Out-Null
+          Copy-Item dist/thefuck.exe "out/$bundle/"
+          Copy-Item scripts/fuck.cmd "out/$bundle/"
+          Copy-Item packaging/windows/install.ps1 "out/$bundle/"
+          Copy-Item packaging/windows/README-WINDOWS.txt "out/$bundle/README.txt"
+          Copy-Item LICENSE.md "out/$bundle/"
+          Compress-Archive -Path "out/$bundle/*" -DestinationPath "dist/$bundle.zip" -Force
+          Get-ChildItem "out/$bundle"
+
+      - name: Assemble the Linux bundle
+        if: runner.os == 'Linux'
+        run: |
+          bundle='${{ matrix.bundle }}'
+          mkdir -p "out/$bundle"
+          cp dist/thefuck "out/$bundle/"
+          cp packaging/linux/install.sh "out/$bundle/"
+          cp packaging/linux/README-LINUX.txt "out/$bundle/README.txt"
+          cp LICENSE.md "out/$bundle/"
+          chmod +x "out/$bundle/install.sh" "out/$bundle/thefuck"
+          (cd out && zip -r "../dist/$bundle.zip" "$bundle")
+          unzip -l "dist/$bundle.zip"
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.bundle }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Upload the wheel
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: thefuck-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+
+  checksums:
+    name: SHA256SUMS
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Write SHA256SUMS.txt
+        run: |
+          cd artifacts
+          sha256sum *.zip *.whl > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS
+          path: artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: [build, checksums]
+    # Only a version tag publishes. A manual run stays a dry run unless
+    # dry_run is switched off explicitly, and even then it needs a tag.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'push' || inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Show what will be published
+        run: ls -l release && cat release/SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

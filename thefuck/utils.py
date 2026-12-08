@@ -299,10 +299,20 @@ def get_installation_version():
         from importlib.metadata import version
 
         return version('thefuck')
-    except ImportError:
+    except Exception:
+        pass
+
+    try:
         import pkg_resources
 
         return pkg_resources.require('thefuck')[0].version
+    except Exception:
+        pass
+
+    # Frozen builds (PyInstaller) carry no distribution metadata.
+    from . import __version__
+
+    return __version__
 
 
 def get_alias():

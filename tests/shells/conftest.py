@@ -12,8 +12,9 @@ def isfile(mocker):
 
 
 @pytest.fixture
-@pytest.mark.usefixtures('isfile')
 def history_lines(mocker):
+    # No `usefixtures('isfile')` here: pytest 8 refuses to collect a fixture
+    # that carries a mark, and the mark never took effect anyway.
     def aux(lines):
         mock = mocker.patch('io.open')
         mock.return_value.__enter__ \

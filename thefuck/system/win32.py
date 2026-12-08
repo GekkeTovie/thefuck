@@ -1,12 +1,22 @@
 import os
+import sys
 import msvcrt
-import win_unicode_console
 from .. import const
 
 
 def init_output():
     import colorama
-    win_unicode_console.enable()
+    # `win_unicode_console` is an unmaintained shim that is only needed on
+    # Python 2 and early Python 3, where `sys.stdout` isn't UTF-8 aware yet.
+    # Importing it lazily means Python 3.6+ works without the package, which
+    # matters for the frozen Windows builds.
+    if sys.version_info < (3, 6):
+        try:
+            import win_unicode_console
+        except ImportError:
+            pass
+        else:
+            win_unicode_console.enable()
     colorama.init()
 
 

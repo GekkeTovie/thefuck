@@ -93,16 +93,85 @@ Reading package lists... Done
 
 ## Contents
 
-1. [Requirements](#requirements)
-2. [Installations](#installation)
-3. [Updating](#updating)
-4. [How it works](#how-it-works)
-5. [Creating your own rules](#creating-your-own-rules)
-6. [Settings](#settings)
-7. [Third party packages with rules](#third-party-packages-with-rules)
-8. [Experimental instant mode](#experimental-instant-mode)
-9. [Developing](#developing)
-10. [License](#license-mit)
+1. [How to install](#how-to-install)
+2. [Requirements](#requirements)
+3. [Installation](#installation)
+4. [Updating](#updating)
+5. [How it works](#how-it-works)
+6. [Creating your own rules](#creating-your-own-rules)
+7. [Settings](#settings)
+8. [Third party packages with rules](#third-party-packages-with-rules)
+9. [Experimental instant mode](#experimental-instant-mode)
+10. [Developing](#developing)
+11. [License](#license-mit)
+
+## How to install
+
+Download the archive for your platform from the
+[releases page](https://github.com/GekkeTovie/thefuck/releases), unpack it and
+run the installer. There is **no Python and no compiler needed** — the archive
+contains a standalone `thefuck` binary.
+
+### Windows (PowerShell 5.1, PowerShell 7 and cmd.exe)
+
+1. Download `thefuck-windows-x86_64.zip` and unpack it, for example to
+   `%LOCALAPPDATA%\thefuck`.
+2. In PowerShell, from that folder:
+
+   ```powershell
+   .\install.ps1
+   ```
+
+   It adds the folder to your user `PATH` and puts one marked block in your
+   `$PROFILE` that loads the `fuck` function. It needs no administrator rights,
+   touches nothing else in your profile and is safe to run twice.
+3. Open a new PowerShell **or** cmd.exe window and type `fuck`.
+
+`cmd.exe` has no functions to hook, so there `fuck.cmd` (shipped in the same
+folder, and on your `PATH` after step 2) *is* the alias. It runs the corrected
+command with `call` in the current console, so `cd` and `set` stick.
+
+Uninstall:
+
+```powershell
+.\install.ps1 -Uninstall
+```
+
+Git Bash works through the regular bash hook: add
+`eval "$(thefuck --alias)"` to `~/.bashrc`. Instant mode stays bash/zsh-only.
+
+### Linux (bash, zsh, fish)
+
+1. Download `thefuck-linux-x86_64.zip` and unpack it.
+2. Run the installer:
+
+   ```bash
+   ./install.sh
+   ```
+
+   It copies the binary to `~/.local/bin` and adds one marked block to
+   `~/.bashrc`, `~/.zshrc` and/or the fish config.
+3. Open a new shell and type `fuck`.
+
+Uninstall:
+
+```bash
+./install.sh --uninstall
+```
+
+Prefer pip? Every release also ships a wheel:
+
+```bash
+python3 -m pip install --user ./thefuck-*.whl
+eval "$(thefuck --alias)"   # add this to ~/.bashrc or ~/.zshrc
+```
+
+### Anything else
+
+`pip install thefuck` and the distribution packages from
+[Installation](#installation) keep working exactly as before.
+
+##### [Back to Contents](#contents)
 
 ## Requirements
 
@@ -379,6 +448,17 @@ default:
 * `rm_root` &ndash; adds `--no-preserve-root` to `rm -rf /` command.
 
 ##### [Back to Contents](#contents)
+
+### Windows specific rules
+
+* `cd_drive` &ndash; adds `/d` when `cd` targets a path on another drive;
+* `choco_unknown_command` &ndash; fixes wrong `choco` commands like `choco instal`;
+* `del_directory` &ndash; replaces `del` with `rmdir /s /q` when the target is a directory;
+* `ipconfig_flush_dns` &ndash; flushes the DNS cache before retrying a host that didn't resolve;
+* `pip_on_windows` &ndash; replaces `pip` with `py -m pip` when pip isn't on `PATH`;
+* `python_on_windows` &ndash; replaces `python` with the `py` launcher;
+* `windows_unix_command` &ndash; maps Unix commands to cmd builtins, like `ls` to `dir`;
+* `winget_unknown_command` &ndash; fixes wrong `winget` commands like `winget instal`;
 
 ## Creating your own rules
 

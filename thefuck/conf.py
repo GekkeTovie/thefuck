@@ -17,6 +17,10 @@ except ImportError:
     from imp import load_source
 
 
+def _is_windows():
+    return os.name == 'nt'
+
+
 class Settings(dict):
     def __getattr__(self, item):
         return self.get(item)
@@ -53,8 +57,13 @@ class Settings(dict):
 
     def _get_user_dir_path(self):
         """Returns Path object representing the user config resource"""
-        xdg_config_home = os.environ.get('XDG_CONFIG_HOME', '~/.config')
-        user_dir = Path(xdg_config_home, 'thefuck').expanduser()
+        if _is_windows():
+            # Windows has no XDG layout: per-user config goes to %APPDATA%.
+            appdata = os.environ.get('APPDATA') or os.path.expanduser('~')
+            user_dir = Path(appdata, 'thefuck')
+        else:
+            xdg_config_home = os.environ.get('XDG_CONFIG_HOME', '~/.config')
+            user_dir = Path(xdg_config_home, 'thefuck').expanduser()
         legacy_user_dir = Path('~', '.thefuck').expanduser()
 
         # For backward compatibility use legacy '~/.thefuck' if it exists:

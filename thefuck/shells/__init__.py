@@ -5,6 +5,7 @@ implement `from_shell`, `to_shell`, `app_alias`, `put_to_history` and
 import os
 from psutil import Process
 from .bash import Bash
+from .cmd import Cmd
 from .fish import Fish
 from .generic import Generic
 from .tcsh import Tcsh
@@ -16,6 +17,7 @@ shells = {'bash': Bash,
           'zsh': Zsh,
           'csh': Tcsh,
           'tcsh': Tcsh,
+          'cmd': Cmd,
           'powershell': Powershell,
           'pwsh': Powershell}
 

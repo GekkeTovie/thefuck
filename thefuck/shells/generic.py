@@ -13,8 +13,19 @@ ShellConfiguration = namedtuple('ShellConfiguration', (
     'content', 'path', 'reload', 'can_configure_automatically'))
 
 
+def _unquote(part):
+    """Strips the quotes `shlex` keeps when it isn't in POSIX mode."""
+    if len(part) >= 2 and part[0] == part[-1] and part[0] in ('"', "'"):
+        return part[1:-1]
+    return part
+
+
 class Generic(object):
     friendly_name = 'Generic Shell'
+
+    #: POSIX shells use backslash escaping, so `shlex` has to run in POSIX
+    #: mode. Windows shells don't, and would mangle `C:\\Users\\me` there.
+    uses_posix_shlex = True
 
     def get_aliases(self):
         return {}
@@ -84,11 +95,26 @@ class Generic(object):
         encoded = self.encode_utf8(command)
 
         try:
-            splitted = [s.replace("??", "\\ ") for s in shlex.split(encoded.replace('\\ ', '??'))]
+            splitted = self._split_command_parts(encoded)
         except ValueError:
             splitted = encoded.split(' ')
 
         return self.decode_utf8(splitted)
+
+    def _split_command_parts(self, encoded):
+        if self.uses_posix_shlex:
+            return [s.replace("??", "\\ ") for s in shlex.split(encoded.replace('\\ ', '??'))]
+        return [_unquote(part) for part in shlex.split(encoded, posix=False)]
+
+    def get_command_runner(self, command):
+        """Returns the `(args, shell)` pair used to rerun a command.
+
+        Used by `thefuck.output_readers.rerun` to get the output of the
+        previous command. Shells that can't be reached through `shell=True`
+        (all Windows shells) override this with an explicit interpreter.
+
+        """
+        return command, True
 
     def encode_utf8(self, command):
         if six.PY2:

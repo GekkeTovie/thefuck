@@ -1,13 +1,19 @@
 #!/usr/bin/env python
 from setuptools import setup, find_packages
-import pkg_resources
 import sys
 import os
 import fastentrypoints
 
+# setuptools >= 82 no longer ships pkg_resources; the check below is about
+# ancient pip versions, so simply skipping it there is fine.
+try:
+    import pkg_resources
+except ImportError:
+    pkg_resources = None
+
 
 try:
-    if int(pkg_resources.get_distribution("pip").version.split('.')[0]) < 6:
+    if pkg_resources and int(pkg_resources.get_distribution("pip").version.split('.')[0]) < 6:
         print('pip older than 6.0 not supported, please upgrade pip with:\n\n'
               '    pip install -U pip')
         sys.exit(-1)
@@ -38,10 +44,10 @@ extras_require = {':python_version<"3.4"': ['pathlib2'],
                   ':python_version<"3.3"': ['backports.shutil_get_terminal_size'],
                   ':python_version<="2.7"': ['decorator<5', 'pyte<0.8.1'],
                   ':python_version>"2.7"': ['decorator', 'pyte'],
-                  ":sys_platform=='win32'": ['win_unicode_console']}
+                  ":python_version<'3.6' and sys_platform=='win32'": ['win_unicode_console']}
 
 if sys.platform == "win32":
-    scripts = ['scripts\\fuck.bat', 'scripts\\fuck.ps1']
+    scripts = ['scripts\\fuck.cmd', 'scripts\\fuck.bat', 'scripts\\fuck.ps1']
     entry_points = {'console_scripts': [
                   'thefuck = thefuck.entrypoints.main:main',
                   'thefuck_firstuse = thefuck.entrypoints.not_configured:main']}
