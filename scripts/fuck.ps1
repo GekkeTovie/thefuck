@@ -20,21 +20,36 @@ if (-not (Test-Path -LiteralPath $profilePath)) {
     New-Item -ItemType File -Path $profilePath -Force | Out-Null
 }
 
+$block = @(
+    $begin
+    '$env:THEFUCK_COMMAND = ''{0}''' -f $env:THEFUCK_COMMAND
+    '$env:PYTHONIOENCODING = ''utf-8'''
+    'Invoke-Expression (& $env:THEFUCK_COMMAND --alias | Out-String)'
+    $end
+) -join [Environment]::NewLine
+
 $current = Get-Content -LiteralPath $profilePath -Raw -ErrorAction SilentlyContinue
-if ($current -and $current.Contains($begin)) {
-    Write-Host "  - $profilePath already contains the thefuck block, leaving it alone"
+if ($current -and $current.Contains($block)) {
+    Write-Host "  - $profilePath already contains an up-to-date thefuck block"
+} elseif ($current -and $current.Contains($begin)) {
+    $updated = New-Object System.Collections.Generic.List[string]
+    $inside = $false
+    foreach ($line in ($current -split "`r?`n")) {
+        if ($line.Trim() -eq $begin) {
+            $inside = $true
+            $updated.Add($block)
+            continue
+        }
+        if ($line.Trim() -eq $end) { $inside = $false; continue }
+        if (-not $inside) { $updated.Add($line) }
+    }
+    Set-Content -LiteralPath $profilePath -Value ($updated -join [Environment]::NewLine)
+    Write-Host "  - updated the thefuck block in $profilePath"
 } else {
-    $block = @(
-        $begin
-        '$env:THEFUCK_COMMAND = ''{0}''' -f $env:THEFUCK_COMMAND
-        '$env:PYTHONIOENCODING = ''utf-8'''
-        'iex "$(& $env:THEFUCK_COMMAND --alias)"'
-        $end
-    ) -join [Environment]::NewLine
     Add-Content -LiteralPath $profilePath -Value ([Environment]::NewLine + $block + [Environment]::NewLine)
     Write-Host "  - added the thefuck block to $profilePath"
 }
 
-Invoke-Expression (& $env:THEFUCK_COMMAND --alias | Out-String)
+$aliasCode = (& $env:THEFUCK_COMMAND --alias | Out-String)
+Invoke-Expression ($aliasCode -replace '^function\s+', 'function global:')
 Write-Host "  - fuck is ready in this session"
-& fuck @args

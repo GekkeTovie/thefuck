@@ -39,4 +39,4 @@ A wheel is in the same release if you prefer `pip install --user`.
 
 ## Tests
 
-`pytest tests/shells tests/rules` passes on Windows.
+`pytest tests/shells tests/rules` and `pytest tests/functional/test_windows_shells.py --enable-functional` (PowerShell 5.1, PowerShell 7, and `cmd.exe`) pass on Windows.

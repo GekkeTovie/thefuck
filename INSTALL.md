@@ -54,8 +54,8 @@ Works in Windows PowerShell 5.1, PowerShell 7 (`pwsh`) and `cmd.exe`.
 * it writes one marked block (`# >>> thefuck >>>` up to `# <<< thefuck <<<`) to
   your `$PROFILE` that loads the `fuck` function.
 
-Nothing else in the profile is touched, and a second run changes nothing. Add
-`-WhatIf` to see what the script would change.
+Nothing else in the profile is touched, and re-running it safely updates the
+block in place. Add `-WhatIf` to see what the script would change.
 
 ### From a checkout
 
@@ -65,16 +65,20 @@ Needs Python 3.5 or newer:
 git clone -b windows-support https://github.com/GekkeTovie/thefuck
 cd thefuck
 python -m pip install --user .
-iex "$(thefuck --alias)"      # or add this line to $PROFILE yourself
+Invoke-Expression (thefuck --alias | Out-String)   # or add this line to $PROFILE yourself
 ```
+
+> **Note:** Use `Invoke-Expression (thefuck --alias | Out-String)`, not
+> `iex "$(thefuck --alias)"`. The PowerShell hook is a multi-line function, and
+> `"$(...)"` joins output lines with spaces instead of newlines.
 
 `pip` puts `thefuck.exe`, `thefuck_firstuse.exe`, `fuck.cmd`, `fuck.bat` and
 `fuck.ps1` in your per-user `Scripts` folder. It prints a warning when that
 folder is not on `PATH`; add it when you see that warning.
 
 From a checkout you can also run `.\scripts\fuck.ps1`. That script finds
-`thefuck` on `PATH`, writes the same profile block and loads the function in the
-current session.
+`thefuck` on `PATH`, writes (or updates) the same `$PROFILE` block, and loads
+the `fuck` function into the current PowerShell session.
 
 ### cmd.exe
 
@@ -116,11 +120,13 @@ Then open a new shell, or run `source ~/.bashrc`. A different name works too:
 eval "$(thefuck --alias FUCK)"
 ```
 
-`thefuck` must be on `PATH`. The Windows install above puts it there. Instant
-mode (`--enable-experimental-instant-mode`) works, as in upstream.
+`thefuck` must be on `PATH`. The Windows install above puts it there.
+Experimental instant mode (`--enable-experimental-instant-mode`) is not
+available in Git Bash on Windows because the Windows binary has no POSIX
+`pty`/`termios` support.
 
-WSL is Linux. Use the Linux steps inside the distribution; the Windows binary is
-not used there.
+WSL is Linux. Use the Linux steps inside the distribution (where instant mode
+does work with Python 3 on bash/zsh); the Windows binary is not used there.
 
 ## Linux
 
@@ -167,11 +173,20 @@ That removes the shell blocks. The binary in `~/.local/bin` and the settings in
 
 ## macOS
 
-There is no macOS binary. Install the wheel or a checkout:
+There is no macOS binary. Install from a release wheel:
 
 ```bash
+python3 -m pip install --user ./thefuck-*.whl
+eval "$(thefuck --alias)"     # add this to ~/.zshrc or ~/.bashrc
+```
+
+Or from a checkout:
+
+```bash
+git clone -b windows-support https://github.com/GekkeTovie/thefuck
+cd thefuck
 python3 -m pip install --user .
-eval "$(thefuck --alias)"
+eval "$(thefuck --alias)"     # in fish: thefuck --alias | source
 ```
 
 ## Checksums

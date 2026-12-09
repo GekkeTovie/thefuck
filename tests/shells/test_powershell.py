@@ -22,7 +22,7 @@ class TestPowershell(object):
         assert 'function FUCK' in shell.app_alias('FUCK')
         assert "'thefuck'" in alias
         assert 'Invoke-Expression' in alias
-        assert 'THEFUCK_ARGUMENT_PLACEHOLDER' in alias
+        assert '$tfPrevious THEFUCK_ARGUMENT_PLACEHOLDER @args' in alias
 
     def test_app_alias_reads_a_real_previous_command(self, shell):
         alias = shell.app_alias('fuck')
@@ -36,7 +36,10 @@ class TestPowershell(object):
         assert 'TF_PREV_COMMAND' in alias
 
     def test_how_to_configure(self, shell):
-        assert not shell.how_to_configure().can_configure_automatically
+        config = shell.how_to_configure()
+        assert not config.can_configure_automatically
+        assert 'Out-String' in config.content
+        assert '"$(' not in config.content
 
     def test_uses_non_posix_shlex(self, shell):
         assert shell.uses_posix_shlex is False

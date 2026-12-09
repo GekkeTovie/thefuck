@@ -75,7 +75,7 @@ function Get-ProfileBlock {
     $lines = @($begin)
     $lines += '$env:THEFUCK_COMMAND = ''{0}''' -f (Join-Path $installDir 'thefuck.exe')
     $lines += '$env:PYTHONIOENCODING = ''utf-8'''
-    $lines += 'iex "$(& $env:THEFUCK_COMMAND --alias)"'
+    $lines += 'Invoke-Expression (& $env:THEFUCK_COMMAND --alias | Out-String)'
     $lines += $end
     return ($lines -join [Environment]::NewLine)
 }
@@ -117,11 +117,28 @@ if (-not (Test-Path -LiteralPath $ProfilePath)) {
     }
 }
 
+$desiredBlock = Get-ProfileBlock
 $content = Get-Content -LiteralPath $ProfilePath -Raw -ErrorAction SilentlyContinue
-if ($content -and $content.Contains($begin)) {
-    Write-Host "  - $ProfilePath already has the thefuck block"
+if ($content -and $content.Contains($desiredBlock)) {
+    Write-Host "  - $ProfilePath already has an up-to-date thefuck block"
+} elseif ($content -and $content.Contains($begin)) {
+    $updated = New-Object System.Collections.Generic.List[string]
+    $inside = $false
+    foreach ($line in ($content -split "`r?`n")) {
+        if ($line.Trim() -eq $begin) {
+            $inside = $true
+            $updated.Add($desiredBlock)
+            continue
+        }
+        if ($line.Trim() -eq $end) { $inside = $false; continue }
+        if (-not $inside) { $updated.Add($line) }
+    }
+    if ($PSCmdlet.ShouldProcess($ProfilePath, 'update the thefuck block')) {
+        Set-Content -LiteralPath $ProfilePath -Value ($updated -join [Environment]::NewLine)
+        Write-Host "  - updated the thefuck block in $ProfilePath"
+    }
 } elseif ($PSCmdlet.ShouldProcess($ProfilePath, 'add the thefuck block')) {
-    Add-Content -LiteralPath $ProfilePath -Value ([Environment]::NewLine + (Get-ProfileBlock) + [Environment]::NewLine)
+    Add-Content -LiteralPath $ProfilePath -Value ([Environment]::NewLine + $desiredBlock + [Environment]::NewLine)
     Write-Host "  - added the thefuck block to $ProfilePath"
 }
 

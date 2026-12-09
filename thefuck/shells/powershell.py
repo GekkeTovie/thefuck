@@ -37,7 +37,7 @@ ALIAS_TEMPLATE = u'''function {alias} {{
     $env:TF_ALIAS = '{alias}'
     $env:TF_PS_VERSION = $PSVersionTable.PSVersion.ToString()
     $env:PYTHONIOENCODING = 'utf-8'
-    $tfCommand = (& $tfExe @args {placeholder} $tfPrevious | Out-String).Trim()
+    $tfCommand = (& $tfExe $tfPrevious {placeholder} @args | Out-String).Trim()
     $env:PYTHONIOENCODING = $tfOldEncoding
     if (-not [string]::IsNullOrWhiteSpace($tfCommand)) {{
         if (Get-Command Clear-History -ErrorAction SilentlyContinue) {{
@@ -66,7 +66,7 @@ class Powershell(Generic):
 
     def how_to_configure(self):
         return ShellConfiguration(
-            content=u'iex "$(thefuck --alias)"',
+            content=u'Invoke-Expression (thefuck --alias | Out-String)',
             path='$profile',
             reload='. $profile',
             can_configure_automatically=False)

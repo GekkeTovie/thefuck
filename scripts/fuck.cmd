@@ -29,7 +29,7 @@ set "TF_EXE=%~dp0thefuck.exe"
 if not exist "%TF_EXE%" set "TF_EXE=thefuck"
 
 set "TF_OUTPUT=%TEMP%\thefuck-%RANDOM%%RANDOM%.cmd"
-"%TF_EXE%" %* "%TF_PREVIOUS%" > "%TF_OUTPUT%" 2>nul
+call "%TF_EXE%" "%TF_PREVIOUS%" THEFUCK_ARGUMENT_PLACEHOLDER %* > "%TF_OUTPUT%" 2>nul
 set "TF_STATUS=%ERRORLEVEL%"
 
 if not exist "%TF_OUTPUT%" exit /b %TF_STATUS%

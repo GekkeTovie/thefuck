@@ -51,6 +51,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $env:THEFUCK_REQUIRE_CONFIRMATION = 'false'
           $out = (& dist\thefuck.exe 'git stauts' 2>&1 | Out-String)
           Write-Host $out
@@ -64,6 +65,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
           $env:PYTHONHOME = ''
           $env:PYTHONPATH = ''

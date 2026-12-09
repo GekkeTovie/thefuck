@@ -27,17 +27,20 @@ pytestmark = [pytest.mark.functional,
 
 FAILING_COMMAND = 'git stauts'
 EXPECTED_MARKER = 'On branch'
+_BASE_ENV = dict(os.environ)
+
+
+@pytest.fixture(autouse=True)
+def os_environ():
+    """Keep the real Windows environment available for child shells and tmp_path."""
+    return _BASE_ENV
 
 
 @pytest.fixture
-def sandbox(tmp_path, monkeypatch, source_root):
+def sandbox(tmp_path, source_root):
     """A throwaway home plus a `thefuck.cmd` shim that runs this checkout."""
     home = tmp_path / 'home'
     home.mkdir()
-
-    for name in ('APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'HOME',
-                 'TEMP', 'TMP'):
-        monkeypatch.setenv(name, str(home))
 
     work = tmp_path / 'work'
     work.mkdir()
@@ -49,18 +52,22 @@ def sandbox(tmp_path, monkeypatch, source_root):
         '@echo off\r\n"{0}" -m thefuck %*\r\n'.format(sys.executable))
 
     scripts = source_root / 'scripts'
-    monkeypatch.setenv('PATH', os.pathsep.join(
-        [str(shim_dir), str(scripts), os.environ['PATH']]))
-    monkeypatch.setenv('PYTHONPATH', str(source_root))
-
+    env = dict(_BASE_ENV)
+    for name in ('APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'HOME',
+                 'TEMP', 'TMP'):
+        env[name] = str(home)
+    env['PATH'] = os.pathsep.join(
+        [str(shim_dir), str(scripts), _BASE_ENV.get('PATH', '')])
+    env['PYTHONPATH'] = str(source_root)
     # No interactive confirmation: there is no console to press Enter on.
-    monkeypatch.setenv('THEFUCK_REQUIRE_CONFIRMATION', 'false')
-    monkeypatch.delenv('TF_SHELL', raising=False)
+    env['THEFUCK_REQUIRE_CONFIRMATION'] = 'false'
+    env.pop('TF_SHELL', None)
+    env.pop('THEFUCK_COMMAND', None)
 
-    return {'home': home, 'work': work, 'tmp': tmp_path}
+    return {'home': home, 'work': work, 'tmp': tmp_path, 'env': env}
 
 
-def _run(args, cwd, env=None):
+def _run(args, cwd, env):
     return subprocess.run(args, cwd=str(cwd), env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           universal_newlines=True, timeout=180)
@@ -88,7 +95,7 @@ def test_powershell_hook_runs_the_fix(sandbox, powershell):
 
     result = _run([powershell, '-NoProfile', '-NonInteractive',
                    '-ExecutionPolicy', 'Bypass', '-Command', script],
-                  cwd=sandbox['tmp'])
+                  cwd=sandbox['tmp'], env=sandbox['env'])
 
     assert result.returncode == 0, result.stdout
     assert EXPECTED_MARKER in result.stdout
@@ -110,16 +117,37 @@ def test_powershell_writes_settings_to_appdata(sandbox, powershell):
 
     _run([powershell, '-NoProfile', '-NonInteractive',
           '-ExecutionPolicy', 'Bypass', '-Command', script],
-         cwd=sandbox['tmp'])
+         cwd=sandbox['tmp'], env=sandbox['env'])
 
     assert (sandbox['home'] / 'thefuck' / 'settings.py').is_file()
 
 
-def test_cmd_hook_runs_the_fix(sandbox):
-    env = dict(os.environ)
-    env['TF_PREV_COMMAND'] = FAILING_COMMAND
+def test_powershell_profile_line_and_flags(sandbox, powershell):
+    script = (
+        "Set-Location '{work}'\n"
+        "$env:THEFUCK_REQUIRE_CONFIRMATION = 'true'\n"
+        "$env:TF_SHELL = 'powershell'\n"
+        "Invoke-Expression (thefuck --alias | Out-String)\n"
+        "$env:TF_PREV_COMMAND = '{failed}'\n"
+        "fuck -y\n"
+        "exit $LASTEXITCODE\n"
+    ).format(work=sandbox['work'].as_posix(), failed=FAILING_COMMAND)
 
-    result = _run(['cmd.exe', '/c', 'fuck'], cwd=sandbox['work'], env=env)
+    result = _run([powershell, '-NoProfile', '-NonInteractive',
+                   '-ExecutionPolicy', 'Bypass', '-Command', script],
+                  cwd=sandbox['tmp'], env=sandbox['env'])
+
+    assert result.returncode == 0, result.stdout
+    assert EXPECTED_MARKER in result.stdout
+
+
+def test_cmd_hook_runs_the_fix(sandbox):
+    env = dict(sandbox['env'])
+    env['TF_PREV_COMMAND'] = FAILING_COMMAND
+    env['THEFUCK_REQUIRE_CONFIRMATION'] = 'true'
+
+    result = _run(['cmd.exe', '/c', 'fuck', '-y'],
+                  cwd=sandbox['work'], env=env)
 
     assert result.returncode == 0, result.stdout
     assert EXPECTED_MARKER in result.stdout
