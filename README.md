@@ -1,9 +1,14 @@
-# The Fuck [![Version][version-badge]][version-link] [![Build Status][workflow-badge]][workflow-link] [![Coverage][coverage-badge]][coverage-link] [![MIT License][license-badge]](LICENSE.md)
+# The Fuck — Windows support fork [![Build Status][workflow-badge]][workflow-link] [![MIT License][license-badge]](LICENSE.md)
 
 *The Fuck* is a magnificent app, inspired by a [@liamosaur](https://twitter.com/liamosaur/)
 [tweet](https://twitter.com/liamosaur/status/506975850596536320),
 that corrects errors in previous console commands.
 
+> **This is a fork of [nvbn/thefuck](https://github.com/nvbn/thefuck) that works
+> on Windows.** It adds shell adapters for PowerShell 5.1, PowerShell 7 and
+> `cmd.exe`, keeps bash, zsh, fish and tcsh working on Linux and macOS, and
+> builds standalone binaries in GitHub Actions. The branch is `windows-support`;
+> see [Differences from upstream](#differences-from-upstream).
 
 Is *The Fuck* too slow? [Try the experimental instant mode!](#experimental-instant-mode)
 
@@ -94,23 +99,41 @@ Reading package lists... Done
 ## Contents
 
 1. [How to install](#how-to-install)
-2. [Requirements](#requirements)
-3. [Installation](#installation)
-4. [Updating](#updating)
-5. [How it works](#how-it-works)
-6. [Creating your own rules](#creating-your-own-rules)
-7. [Settings](#settings)
-8. [Third party packages with rules](#third-party-packages-with-rules)
-9. [Experimental instant mode](#experimental-instant-mode)
-10. [Developing](#developing)
-11. [License](#license-mit)
+2. [Windows: PowerShell 5.1, PowerShell 7 and cmd.exe](#windows-powershell-51-powershell-7-and-cmdexe)
+3. [Git Bash and WSL](#git-bash-and-wsl)
+4. [Linux and macOS](#linux-and-macos-bash-zsh-fish)
+5. [Usage](#usage)
+6. [Differences from upstream](#differences-from-upstream)
+7. [Requirements](#requirements)
+8. [Package managers and upstream packages](#package-managers-and-upstream-packages)
+9. [How it works](#how-it-works)
+10. [Creating your own rules](#creating-your-own-rules)
+11. [Settings](#settings)
+12. [Third party packages with rules](#third-party-packages-with-rules)
+13. [Experimental instant mode](#experimental-instant-mode)
+14. [Development](#development)
+15. [License](#license-mit)
 
 ## How to install
 
-Download the archive for your platform from the
-[releases page](https://github.com/GekkeTovie/thefuck/releases), unpack it and
-run the installer. There is **no Python and no compiler needed** — the archive
-contains a standalone `thefuck` binary.
+A release holds one archive per platform. Each archive has a standalone binary,
+so it needs **no Python and no compiler**. The `Release` workflow builds these
+files:
+
+| File | Content |
+| --- | --- |
+| `thefuck-windows-x86_64.zip` | `thefuck.exe`, `fuck.cmd`, `install.ps1`, `README.txt`, `LICENSE.md` |
+| `thefuck-linux-x86_64.zip` | `thefuck`, `install.sh`, `README.txt`, `LICENSE.md` |
+| `thefuck-*.whl` | the Python package |
+| `SHA256SUMS.txt` | the checksum of each file above |
+
+A `v*` tag push publishes them on the
+[releases page](https://github.com/GekkeTovie/thefuck/releases). **No release
+has been published yet.** Until the first tag, use an install that starts from a
+checkout; each section below gives both ways.
+
+[INSTALL.md](INSTALL.md) repeats these steps and adds the manual and uninstall
+options.
 
 ### Windows (PowerShell 5.1, PowerShell 7 and cmd.exe)
 
@@ -129,7 +152,22 @@ contains a standalone `thefuck` binary.
 
 `cmd.exe` has no functions to hook, so there `fuck.cmd` (shipped in the same
 folder, and on your `PATH` after step 2) *is* the alias. It runs the corrected
-command with `call` in the current console, so `cd` and `set` stick.
+command with `call` in the current console, so `cd` and `set` stick. If you
+prefer a doskey macro, run `doskey fuck=fuck.cmd $*` instead.
+
+**Without a release, or with Python:** install from a checkout. This needs
+Python 3.5 or newer and puts `thefuck.exe`, `fuck.cmd`, `fuck.bat` and
+`fuck.ps1` in your per-user `Scripts` folder:
+
+```powershell
+git clone -b windows-support https://github.com/GekkeTovie/thefuck
+cd thefuck
+python -m pip install --user .
+iex "$(thefuck --alias)"      # or add this line to $PROFILE yourself
+```
+
+`pip` warns you when that `Scripts` folder is not on `PATH`. From a checkout,
+`scriptsuck.ps1` writes the profile block for you.
 
 Uninstall:
 
@@ -137,10 +175,23 @@ Uninstall:
 .\install.ps1 -Uninstall
 ```
 
-Git Bash works through the regular bash hook: add
-`eval "$(thefuck --alias)"` to `~/.bashrc`. Instant mode stays bash/zsh-only.
+### Git Bash and WSL
 
-### Linux (bash, zsh, fish)
+**Git Bash** is bash, so it takes the bash adapter:
+
+```bash
+eval "$(thefuck --alias)"     # add this line to ~/.bashrc
+```
+
+Open a new shell, or run `source ~/.bashrc`. A named alias works too:
+`eval "$(thefuck --alias FUCK)"`. `thefuck` only has to be on `PATH`, and the
+[Windows](#windows-powershell-51-powershell-7-and-cmdexe) install puts it there.
+Instant mode stays bash/zsh-only.
+
+**WSL** is a Linux system. Use the Linux steps below inside the distribution.
+The Windows binary is not used there.
+
+### Linux and macOS (bash, zsh, fish)
 
 1. Download `thefuck-linux-x86_64.zip` and unpack it.
 2. Run the installer:
@@ -166,22 +217,118 @@ python3 -m pip install --user ./thefuck-*.whl
 eval "$(thefuck --alias)"   # add this to ~/.bashrc or ~/.zshrc
 ```
 
+On fish the last line is `thefuck --alias | source`.
+
+macOS has no binary. Use the same `pip` commands, with the wheel or a checkout.
+
+From a checkout:
+
+```bash
+git clone -b windows-support https://github.com/GekkeTovie/thefuck
+cd thefuck
+python3 -m pip install --user .
+eval "$(thefuck --alias)"
+```
+
 ### Anything else
 
-`pip install thefuck` and the distribution packages from
-[Installation](#installation) keep working exactly as before.
+`pip install thefuck` installs **upstream** *The Fuck* from PyPI, without the
+Windows work. The distro packages below do the same. Install from a checkout to
+get this fork.
+
+##### [Back to Contents](#contents)
+
+## Usage
+
+Make a mistake, then type `fuck`:
+
+```bash
+➜ git stauts
+git: 'stauts' is not a git command. See 'git --help'.
+
+➜ fuck
+git status [enter/↑/↓/ctrl+c]
+```
+
+The alias name is yours to pick. `thefuck --alias NAME` prints the block for the
+current shell with that name:
+
+```bash
+eval "$(thefuck --alias FUCK)"
+```
+
+```powershell
+iex "$(thefuck --alias FUCK)"
+```
+
+`cmd.exe` ignores the name, because there `fuck.cmd` itself is the alias. Rename
+the batch file, or use a doskey macro, when you want a different word.
+
+Options:
+
+* `fuck -y` (also `--yeah` and `--hard`) runs the command without confirmation;
+* `fuck -r` repeats until the command succeeds;
+* `fuck -d` (or `THEFUCK_DEBUG=true`) shows what the rules do.
+
+Settings live in `%APPDATA%\thefuck\settings.py` on Windows and in
+`$XDG_CONFIG_HOME/thefuck/settings.py` (usually `~/.config/thefuck/settings.py`)
+on Linux and macOS. See [Settings](#settings).
+
+##### [Back to Contents](#contents)
+
+## Differences from upstream
+
+New shells:
+
+* PowerShell 5.1 and 7 (`pwsh`) get a real function. It reads the newest history
+  entry that is not the alias, so two `fuck` calls in a row both work. It applies
+  the fix with `Invoke-Expression`, so `cd` and `$env:` changes stay.
+* `cmd.exe` gets `fuck.cmd`: the batch file reads `doskey /history` and runs the
+  fix with `call` in the same console.
+* Git Bash takes the bash adapter. Linux and macOS keep bash, zsh, fish and tcsh.
+
+Changed behaviour:
+
+* Commands are split with the rules of the shell. Windows shells do not treat a
+  backslash as an escape, so `C:\Users\me` stays one argument.
+* A command is run again with the interpreter of the current shell
+  (`powershell.exe`, `pwsh` or `cmd /c`), not with `shell=True`.
+* Windows keeps its settings in `%APPDATA%\thefuck`, not in `~/.config`.
+* `python -m thefuck` works; the Windows shims use it.
+* `win_unicode_console` is imported only below Python 3.6.
+
+Extra rules, Windows only: `cd_drive`, `choco_unknown_command`,
+`del_directory`, `ipconfig_flush_dns`, `pip_on_windows`, `python_on_windows`,
+`windows_unix_command` and `winget_unknown_command`. The list under
+[Windows specific rules](#windows-specific-rules) says what each one does.
+
+Build and test:
+
+* `packaging/thefuck.spec` builds a standalone binary with PyInstaller.
+* `.github/workflows/release.yml` builds the two archives, the wheel and
+  `SHA256SUMS.txt`, and publishes them on a `v*` tag push.
+* `.github/workflows/test.yml` has a `windows-shells` job that tests the Windows
+  adapters and runs the hooks in child shells.
 
 ##### [Back to Contents](#contents)
 
 ## Requirements
 
+For an install from source:
+
 - python (3.5+)
 - pip
 - python-dev
 
+A release archive and the wheel need none of this on the target machine: the
+archive holds a frozen binary.
+
 ##### [Back to Contents](#contents)
 
-## Installation
+## Package managers and upstream packages
+
+These install **upstream** *The Fuck*, without the Windows work. Use one only
+when you know that is what you want.
 
 On macOS or Linux, you can install *The Fuck* via [Homebrew][homebrew]:
 
@@ -250,17 +397,34 @@ fuck -r
 
 ## Updating
 
+From a release, unpack the newer archive and run its installer again. Both
+installers replace their own block and leave the rest of the file alone.
+
+From a checkout:
+
 ```bash
-pip3 install thefuck --upgrade
+git pull
+python3 -m pip install --user --upgrade .
 ```
+
+`pip3 install thefuck --upgrade` upgrades the upstream package, not this fork.
 
 **Note: Alias functionality was changed in v1.34 of *The Fuck***
 
 ## Uninstall
 
-To remove *The Fuck*, reverse the installation process:
-- erase or comment *thefuck* alias line from your Bash, Zsh, Fish, Powershell, tcsh, ... shell config
-- use your package manager (brew, pip3, pkg, crew, pip) to uninstall the binaries
+From a release, run the installer with its uninstall switch:
+
+```powershell
+.\install.ps1 -Uninstall
+```
+
+```bash
+./install.sh --uninstall
+```
+
+By hand: erase or comment the *thefuck* lines in your shell config, then use
+your package manager (brew, pip3, pkg, crew, pip) to remove the binary.
 
 ## How it works
 
@@ -624,9 +788,53 @@ eval $(thefuck --alias --enable-experimental-instant-mode)
 
 ##### [Back to Contents](#contents)
 
-## Developing
+## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md)
+The tests run on Windows, Linux and macOS. On Windows:
+
+```powershell
+git clone -b windows-support https://github.com/GekkeTovie/thefuck
+cd thefuck
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e .
+```
+
+Run the unit tests of the shells and the rules:
+
+```powershell
+python -m pytest -q --capture=sys tests/shells tests/rules
+```
+
+Run the hooks in real child shells:
+
+```powershell
+python -m pytest -q --capture=sys tests/functional/test_windows_shells.py --enable-functional
+```
+
+Notes:
+
+* `pytest-docker-pexpect` is in `requirements.txt`, and
+  `tests/functional/conftest.py` imports it, so install the whole requirements
+  file and not only `pytest`.
+* The functional test starts PowerShell 5.1 (`powershell.exe`) and PowerShell 7
+  (`pwsh`), and skips the ones that are not installed.
+* It writes to a temporary `APPDATA`, `USERPROFILE` and `TEMP`, so your own
+  profile, settings and history are not touched.
+* `flake8` is the linter, and `tox.ini` holds its settings.
+
+How the release workflow works (`.github/workflows/release.yml`):
+
+1. A `v*` tag push starts it. A manual run stays a dry run unless `dry_run` is
+   switched off.
+2. Each OS builds the binary with PyInstaller from `packaging/thefuck.spec`, then
+   runs a smoke test: `thefuck 'git stauts'` must print `git status`.
+3. Windows also runs the binary with no Python on `PATH`.
+4. The jobs make the two archives, a wheel and `SHA256SUMS.txt`. The release job
+   publishes them with generated release notes.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules of this project.
 
 ## License MIT
 Project License can be found [here](LICENSE.md).
@@ -634,8 +842,8 @@ Project License can be found [here](LICENSE.md).
 
 [version-badge]:   https://img.shields.io/pypi/v/thefuck.svg?label=version
 [version-link]:    https://pypi.python.org/pypi/thefuck/
-[workflow-badge]:  https://github.com/nvbn/thefuck/workflows/Tests/badge.svg
-[workflow-link]:   https://github.com/nvbn/thefuck/actions?query=workflow%3ATests
+[workflow-badge]:  https://github.com/GekkeTovie/thefuck/actions/workflows/test.yml/badge.svg?branch=windows-support
+[workflow-link]:   https://github.com/GekkeTovie/thefuck/actions/workflows/test.yml
 [coverage-badge]:  https://img.shields.io/coveralls/nvbn/thefuck.svg
 [coverage-link]:   https://coveralls.io/github/nvbn/thefuck
 [license-badge]:   https://img.shields.io/badge/license-MIT-007EC7.svg
