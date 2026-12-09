@@ -20,8 +20,9 @@ keeps them as workflow artifacts:
 
 The binary is frozen with PyInstaller, so the target machine needs no Python.
 
-**No release has been published yet.** Until the first tag, use an install from
-a checkout, as described below.
+Download releases from the
+[releases page](https://github.com/GekkeTovie/thefuck/releases), or install
+from a checkout as described below.
 
 ## Windows
 

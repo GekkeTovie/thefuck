@@ -127,10 +127,9 @@ files:
 | `thefuck-*.whl` | the Python package |
 | `SHA256SUMS.txt` | the checksum of each file above |
 
-A `v*` tag push publishes them on the
-[releases page](https://github.com/GekkeTovie/thefuck/releases). **No release
-has been published yet.** Until the first tag, use an install that starts from a
-checkout; each section below gives both ways.
+Releases are published on the
+[releases page](https://github.com/GekkeTovie/thefuck/releases). Each section
+below covers both the release archive and installing from a checkout.
 
 [INSTALL.md](INSTALL.md) repeats these steps and adds the manual and uninstall
 options.
@@ -155,7 +154,7 @@ folder, and on your `PATH` after step 2) *is* the alias. It runs the corrected
 command with `call` in the current console, so `cd` and `set` stick. If you
 prefer a doskey macro, run `doskey fuck=fuck.cmd $*` instead.
 
-**Without a release, or with Python:** install from a checkout. This needs
+**Or with Python (from a checkout):** this needs
 Python 3.5 or newer and puts `thefuck.exe`, `fuck.cmd`, `fuck.bat` and
 `fuck.ps1` in your per-user `Scripts` folder:
 
@@ -167,7 +166,7 @@ iex "$(thefuck --alias)"      # or add this line to $PROFILE yourself
 ```
 
 `pip` warns you when that `Scripts` folder is not on `PATH`. From a checkout,
-`scriptsuck.ps1` writes the profile block for you.
+`scripts\fuck.ps1` writes the profile block for you.
 
 Uninstall:
 
@@ -233,7 +232,8 @@ eval "$(thefuck --alias)"
 ### Anything else
 
 `pip install thefuck` installs **upstream** *The Fuck* from PyPI, without the
-Windows work. The distro packages below do the same. Install from a checkout to
+Windows work. The distro packages below do the same. Install from a
+[release](https://github.com/GekkeTovie/thefuck/releases) or from a checkout to
 get this fork.
 
 ##### [Back to Contents](#contents)
